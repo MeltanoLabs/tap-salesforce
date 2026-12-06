@@ -10,6 +10,21 @@ LOGGER = singer.get_logger()
 MAX_RETRIES = 4
 
 
+def _is_query_timeout(error):
+    if error.response is None:
+        return False
+    try:
+        body = error.response.json()
+    except ValueError:
+        return False
+    return (
+        isinstance(body, list)
+        and bool(body)
+        and isinstance(body[0], dict)
+        and body[0].get("errorCode") == "QUERY_TIMEOUT"
+    )
+
+
 class Rest:
     def __init__(self, sf):
         self.sf = sf
@@ -48,8 +63,7 @@ class Rest:
                     yield record
 
         except HTTPError as ex:
-            response = ex.response.json()
-            if isinstance(response, list) and response[0].get("errorCode") == "QUERY_TIMEOUT":
+            if _is_query_timeout(ex):
                 start_date = singer_utils.strptime_with_tz(start_date_str)
                 day_range = (end_date - start_date).days
                 LOGGER.info(
@@ -59,7 +73,7 @@ class Rest:
                 )
                 retryable = True
             else:
-                raise ex
+                raise
 
         if retryable:
             start_date = singer_utils.strptime_with_tz(start_date_str)
