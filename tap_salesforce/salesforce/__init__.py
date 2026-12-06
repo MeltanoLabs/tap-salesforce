@@ -347,7 +347,7 @@ class Salesforce:
             endpoint_tag = "CompositeBatch"
             url = self.data_url.format(instance_url, endpoint)
             method = "POST"
-            headers["Content-Type"] = "application/json"
+            headers = {**headers, "Content-Type": "application/json"}
             composite_subrequests = []
             for obj in sobject:
                 sub_endpoint = f"sobjects/{obj}/describe"
@@ -364,10 +364,20 @@ class Salesforce:
             timer.tags["endpoint"] = endpoint_tag
             resp = self._make_request(method, url, headers=headers, body=body)
 
-        if isinstance(sobject, list):
-            return resp.json()["results"]
-        else:
-            return resp.json()
+        data = resp.json()
+        if not isinstance(sobject, list):
+            return data
+
+        results = data["results"]
+        if len(results) != len(sobject):
+            raise TapSalesforceExceptionError("Composite describe returned the wrong number of results.")
+        for index, name in enumerate(sobject):
+            status = results[index]["statusCode"]
+            if status == 503:
+                results[index] = {"statusCode": 200, "result": self.describe(name)}
+            elif status != 200:
+                raise TapSalesforceExceptionError(f"Describe failed for {name} (HTTP {status}).")
+        return results
 
     # pylint: disable=no-self-use
     def _get_selected_properties(self, catalog_entry):
