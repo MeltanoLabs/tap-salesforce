@@ -227,6 +227,7 @@ class Salesforce:
         select_fields_by_default=None,
         default_start_date=None,
         api_type=None,
+        preserve_untyped_values=False,
     ):
         self.api_type = api_type.upper() if api_type else None
         self.session = requests.Session()
@@ -240,6 +241,9 @@ class Salesforce:
         self.is_sandbox = is_sandbox is True or (isinstance(is_sandbox, str) and is_sandbox.lower() == "true")
         self.select_fields_by_default = select_fields_by_default is True or (
             isinstance(select_fields_by_default, str) and select_fields_by_default.lower() == "true"
+        )
+        self.preserve_untyped_values = preserve_untyped_values is True or (
+            isinstance(preserve_untyped_values, str) and preserve_untyped_values.lower() == "true"
         )
         self.rest_requests_attempted = 0
         self.jobs_completed = 0

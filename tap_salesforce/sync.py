@@ -72,7 +72,8 @@ def resume_syncing_bulk_query(sf, catalog_entry, job_id, state, counter):
             for rec in bulk.get_batch_results(job_id, batch_id, catalog_entry):
                 counter.increment()
                 rec = transformer.transform(rec, schema)
-                rec = fix_record_anytype(rec, schema)
+                if not sf.preserve_untyped_values:
+                    rec = fix_record_anytype(rec, schema)
                 singer.write_message(
                     singer.RecordMessage(
                         stream=(stream_alias or stream),
@@ -135,7 +136,8 @@ def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
         counter.increment()
         with Transformer(pre_hook=transform_bulk_data_hook) as transformer:
             rec = transformer.transform(rec, schema)
-        rec = fix_record_anytype(rec, schema)
+        if not sf.preserve_untyped_values:
+            rec = fix_record_anytype(rec, schema)
         singer.write_message(
             singer.RecordMessage(
                 stream=(stream_alias or stream),
