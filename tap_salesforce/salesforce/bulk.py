@@ -241,9 +241,16 @@ class Bulk:
             return True  # requests will raise for a 400 InvalidJob
 
         except RequestException as ex:
-            if ex.response.headers["Content-Type"] == "application/json":
-                exception_code = ex.response.json()["exceptionCode"]
-                if exception_code == "InvalidJob":
+            response = ex.response
+            if response is None:
+                raise
+            content_type = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
+            if content_type == "application/json":
+                try:
+                    payload = response.json()
+                except ValueError:
+                    payload = None
+                if isinstance(payload, dict) and payload.get("exceptionCode") == "InvalidJob":
                     return False
             raise
 
