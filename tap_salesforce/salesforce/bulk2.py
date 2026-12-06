@@ -7,6 +7,8 @@ import time
 import singer
 from singer import metrics
 
+from tap_salesforce.salesforce.exceptions import TapSalesforceExceptionError
+
 BATCH_STATUS_POLLING_SLEEP = 20
 DEFAULT_CHUNK_SIZE = 50000
 
@@ -57,6 +59,9 @@ class Bulk2:
         while status not in ("JobComplete", "Failed"):
             resp = self.sf._make_request("GET", url, headers=self._get_bulk_headers()).json()
             status = resp["state"]
+
+            if status == "Aborted":
+                raise TapSalesforceExceptionError(f"Bulk API 2.0 query job {job_id} was aborted.")
 
             if status == "JobComplete":
                 break
