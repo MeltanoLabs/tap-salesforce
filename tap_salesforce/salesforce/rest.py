@@ -90,5 +90,5 @@ class Rest:
 
             if next_records_url is None:
                 break
-            else:
-                url = f"{self.sf.instance_url}{next_records_url}"
+            url = f"{self.sf.instance_url}{next_records_url}"
+            params = None
