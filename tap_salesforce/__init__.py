@@ -428,6 +428,11 @@ async def sync_catalog_entry(sf, catalog_entry, state):
         LOGGER.debug("%s: Skipping - not selected", stream_name)
         return
 
+    job_id = singer.get_bookmark(state, catalog_entry["tap_stream_id"], "JobID")
+    state_msg_threshold = CONFIG.get("state_message_threshold", 1000)
+    if not job_id and (type(state_msg_threshold) is not int or state_msg_threshold < 1):
+        raise ValueError("state_message_threshold must be a positive integer")
+
     LOGGER.info("%s: Starting", stream_name)
 
     singer.write_state(state)
@@ -440,7 +445,6 @@ async def sync_catalog_entry(sf, catalog_entry, state):
     singer.write_schema(stream, schema, key_properties, replication_key, stream_alias)
     loop = asyncio.get_event_loop()
 
-    job_id = singer.get_bookmark(state, catalog_entry["tap_stream_id"], "JobID")
     if job_id:
         with metrics.record_counter(stream) as counter:
             LOGGER.info(
@@ -466,8 +470,6 @@ async def sync_catalog_entry(sf, catalog_entry, state):
             state = singer.write_bookmark(state, catalog_entry["tap_stream_id"], replication_key, bookmark)
             singer.write_state(state)
     else:
-        state_msg_threshold = CONFIG.get("state_message_threshold", 1000)
-
         # Tables with a replication_key or an empty bookmark will emit an
         # activate_version at the beginning of their sync
         bookmark_is_empty = state.get("bookmarks", {}).get(catalog_entry["tap_stream_id"]) is None
