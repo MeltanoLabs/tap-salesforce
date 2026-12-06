@@ -12,7 +12,7 @@ import singer.utils as singer_utils
 from singer import metadata, metrics
 
 import tap_salesforce.salesforce
-from tap_salesforce.salesforce import Salesforce
+from tap_salesforce.salesforce import Salesforce, get_selected_properties
 from tap_salesforce.salesforce.credentials import (
     OAuthCredentials,
     PasswordCredentials,
@@ -393,7 +393,7 @@ def is_property_selected(  # noqa: C901
     return parent_value or False
 
 
-def pop_deselected_schema(schema, stream_name, breadcrumb, metadata_map):
+def pop_deselected_schema(schema, stream_name, breadcrumb, metadata_map, selected_fields=None):
     """Remove anything from schema that is not selected.
     Walk through schema, starting at the index in breadcrumb, recursively updating in
     place.
@@ -401,7 +401,10 @@ def pop_deselected_schema(schema, stream_name, breadcrumb, metadata_map):
     """
     for property_name, val in list(schema.get("properties", {}).items()):
         property_breadcrumb = (*list(breadcrumb), "properties", property_name)
-        selected = is_property_selected(stream_name, metadata_map, property_breadcrumb)
+        if selected_fields is None:
+            selected = is_property_selected(stream_name, metadata_map, property_breadcrumb)
+        else:
+            selected = property_name in selected_fields
         LOGGER.info(stream_name + "." + property_name + " - " + str(selected))
         if not selected:
             schema["properties"].pop(property_name)
@@ -435,7 +438,8 @@ async def sync_catalog_entry(sf, catalog_entry, state):
 
     # Filter the schema for selected fields
     schema = deepcopy(catalog_entry["schema"])
-    pop_deselected_schema(schema, stream_name, (), mdata)
+    selected_fields = set(get_selected_properties(catalog_entry, sf.select_fields_by_default is True))
+    pop_deselected_schema(schema, stream_name, (), mdata, selected_fields)
 
     singer.write_schema(stream, schema, key_properties, replication_key, stream_alias)
     loop = asyncio.get_event_loop()
