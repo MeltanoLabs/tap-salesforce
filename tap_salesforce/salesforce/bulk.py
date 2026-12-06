@@ -112,9 +112,6 @@ class Bulk:
                 batch_status = self._bulk_query_with_pk_chunking(catalog_entry, start_date)
                 job_id = batch_status["job_id"]
 
-                # Set pk_chunking to True to indicate that we should write a bookmark differently
-                self.sf.pk_chunking = True
-
                 # Add the bulk Job ID and its batches to the state so it can be resumed if necessary
                 tap_stream_id = catalog_entry["tap_stream_id"]
                 state = singer.write_bookmark(state, tap_stream_id, "JobID", job_id)

@@ -120,6 +120,7 @@ def sync_stream(sf, catalog_entry, state, state_msg_threshold):
 def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
     chunked_bookmark = singer_utils.strptime_with_tz(sf.get_start_date(state, catalog_entry))
     stream = catalog_entry["stream"]
+    stream_id = catalog_entry["tap_stream_id"]
     schema = catalog_entry["schema"]
     stream_alias = catalog_entry.get("stream_alias")
     catalog_metadata = metadata.to_map(catalog_entry["metadata"])
@@ -147,7 +148,7 @@ def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
 
         replication_key_value = replication_key and singer_utils.strptime_with_tz(rec[replication_key])
 
-        if sf.pk_chunking:
+        if singer.get_bookmark(state, stream_id, "JobID"):
             if (
                 replication_key_value
                 and replication_key_value <= start_time
@@ -157,7 +158,7 @@ def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
                 chunked_bookmark = singer_utils.strptime_with_tz(rec[replication_key])
                 state = singer.write_bookmark(
                     state,
-                    catalog_entry["tap_stream_id"],
+                    stream_id,
                     "JobHighestBookmarkSeen",
                     singer_utils.strftime(chunked_bookmark),
                 )
@@ -169,7 +170,7 @@ def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
         elif replication_key_value and replication_key_value <= start_time:
             state = singer.write_bookmark(
                 state,
-                catalog_entry["tap_stream_id"],
+                stream_id,
                 replication_key,
                 rec[replication_key],
             )
@@ -181,17 +182,16 @@ def sync_records(sf, catalog_entry, state, counter, state_msg_threshold):
     # activate_version message for the next sync
     if not replication_key:
         singer.write_message(activate_version_message)
-        state = singer.write_bookmark(state, catalog_entry["tap_stream_id"], "version", None)
+        state = singer.write_bookmark(state, stream_id, "version", None)
 
-    # If pk_chunking is set, only write a bookmark at the end
-    if sf.pk_chunking:
-        # Write a bookmark with the highest value we've seen
-        state = singer.write_bookmark(
-            state,
-            catalog_entry["tap_stream_id"],
-            replication_key,
-            singer_utils.strftime(chunked_bookmark),
-        )
+    # Only a stream with its own resumable Bulk job defers its checkpoint.
+    if singer.get_bookmark(state, stream_id, "JobID"):
+        if replication_key:
+            singer.write_bookmark(state, stream_id, replication_key, singer_utils.strftime(chunked_bookmark))
+        bookmark = state["bookmarks"][stream_id]
+        bookmark.pop("JobID", None)
+        bookmark.pop("BatchIDs", None)
+        bookmark.pop("JobHighestBookmarkSeen", None)
 
 
 def fix_record_anytype(rec, schema):
