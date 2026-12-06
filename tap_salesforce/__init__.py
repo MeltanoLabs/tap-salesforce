@@ -482,22 +482,14 @@ async def sync_catalog_entry(sf, catalog_entry, state):
 def do_sync(sf, catalog, state):
     LOGGER.info("Starting sync")
 
-    max_workers = CONFIG.get("max_workers", 8)
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=max_workers)
-    loop = asyncio.get_event_loop()
-    loop.set_default_executor(executor)
+    async def sync_streams():
+        loop = asyncio.get_running_loop()
+        max_workers = CONFIG.get("max_workers", 8)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+            loop.set_default_executor(executor)
+            await asyncio.gather(*(sync_catalog_entry(sf, entry, state) for entry in catalog["streams"]))
 
-    try:
-        streams_to_sync = catalog["streams"]
-
-        # Schedule one task for each catalog entry to be extracted
-        # and run them concurrently.
-        sync_tasks = (sync_catalog_entry(sf, catalog_entry, state) for catalog_entry in streams_to_sync)
-        tasks = asyncio.gather(*sync_tasks)
-        loop.run_until_complete(tasks)
-    finally:
-        loop.run_until_complete(loop.shutdown_asyncgens())
-        loop.close()
+    asyncio.run(sync_streams())
 
     singer.write_state(state)
     LOGGER.info("Finished sync")
