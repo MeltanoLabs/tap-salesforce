@@ -48,6 +48,10 @@ def get_stream_version(catalog_entry, state):
 
 def resume_syncing_bulk_query(sf, catalog_entry, job_id, state, counter):
     bulk = Bulk(sf)
+    if not bulk.job_exists(job_id):
+        LOGGER.info("Saved Bulk job %s no longer exists. Restarting from the committed bookmark.", job_id)
+        return False
+
     current_bookmark = singer.get_bookmark(
         state, catalog_entry["tap_stream_id"], "JobHighestBookmarkSeen"
     ) or sf.get_start_date(state, catalog_entry)
@@ -61,10 +65,6 @@ def resume_syncing_bulk_query(sf, catalog_entry, job_id, state, counter):
     replication_key = catalog_metadata.get((), {}).get("replication-key")
     stream_version = get_stream_version(catalog_entry, state)
     schema = catalog_entry["schema"]
-
-    if not bulk.job_exists(job_id):
-        LOGGER.info("Found stored Job ID that no longer exists, resetting bookmark and removing JobID from state.")
-        return counter
 
     # Iterate over the remaining batches, removing them once they are synced
     for batch_id in batch_ids[:]:
@@ -101,6 +101,7 @@ def resume_syncing_bulk_query(sf, catalog_entry, job_id, state, counter):
         LOGGER.info("Finished syncing batch %s. Removing batch from state.", batch_id)
         LOGGER.info("Batches to go: %d", len(batch_ids))
         singer.write_state(state)
+    return True
 
 
 def sync_stream(sf, catalog_entry, state, state_msg_threshold):

@@ -441,6 +441,7 @@ async def sync_catalog_entry(sf, catalog_entry, state):
     loop = asyncio.get_event_loop()
 
     job_id = singer.get_bookmark(state, catalog_entry["tap_stream_id"], "JobID")
+    resumed = False
     if job_id:
         with metrics.record_counter(stream) as counter:
             LOGGER.info(
@@ -448,7 +449,7 @@ async def sync_catalog_entry(sf, catalog_entry, state):
                 job_id,
             )
             # Resuming a sync should clear out the remaining state once finished
-            await loop.run_in_executor(
+            resumed = await loop.run_in_executor(
                 None,
                 resume_syncing_bulk_query,
                 sf,
@@ -457,15 +458,16 @@ async def sync_catalog_entry(sf, catalog_entry, state):
                 state,
                 counter,
             )
-            LOGGER.info("Completed sync for %s", stream_name)
-            state.get("bookmarks", {}).get(catalog_entry["tap_stream_id"], {}).pop("JobID", None)
-            state.get("bookmarks", {}).get(catalog_entry["tap_stream_id"], {}).pop("BatchIDs", None)
-            bookmark = (
-                state.get("bookmarks", {}).get(catalog_entry["tap_stream_id"], {}).pop("JobHighestBookmarkSeen", None)
-            )
-            state = singer.write_bookmark(state, catalog_entry["tap_stream_id"], replication_key, bookmark)
+        job_bookmark = state["bookmarks"][stream_name]
+        job_bookmark.pop("JobID", None)
+        job_bookmark.pop("BatchIDs", None)
+        highest = job_bookmark.pop("JobHighestBookmarkSeen", None)
+        if resumed:
+            if replication_key and highest is not None:
+                singer.write_bookmark(state, stream_name, replication_key, highest)
             singer.write_state(state)
-    else:
+            LOGGER.info("Completed sync for %s", stream_name)
+    if not resumed:
         state_msg_threshold = CONFIG.get("state_message_threshold", 1000)
 
         # Tables with a replication_key or an empty bookmark will emit an
