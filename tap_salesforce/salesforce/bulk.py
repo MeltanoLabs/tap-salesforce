@@ -41,12 +41,11 @@ def find_parent(stream):
 
 
 class Bulk:
-    bulk_url = "{}/services/async/60.0/{}"
-
     def __init__(self, sf):
         # Set csv max reading size to the platform's max size available.
         csv.field_size_limit(sys.maxsize)
         self.sf = sf
+        self.bulk_url = f"{{}}/services/async/{sf.api_version}/{{}}"
 
     def query(self, catalog_entry, state):
         self.check_bulk_quota_usage()
