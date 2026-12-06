@@ -107,8 +107,10 @@ class Bulk:
 
         batch_status = self._poll_on_batch_status(job_id, batch_id)
 
-        if batch_status["state"] == "Failed":
-            if "QUERY_TIMEOUT" in batch_status["stateMessage"]:
+        batch_state = batch_status["state"]
+        if batch_state in ("Failed", "Not Processed"):
+            message = batch_status.get("stateMessage") or batch_state
+            if batch_state == "Failed" and "QUERY_TIMEOUT" in message:
                 batch_status = self._bulk_query_with_pk_chunking(catalog_entry, start_date)
                 job_id = batch_status["job_id"]
 
@@ -135,7 +137,7 @@ class Bulk:
                     )
                     singer.write_state(state)
             else:
-                raise TapSalesforceExceptionError(batch_status["stateMessage"])
+                raise TapSalesforceExceptionError(message)
         else:
             for result in self.get_batch_results(job_id, batch_id, catalog_entry):
                 yield result
