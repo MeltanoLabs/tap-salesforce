@@ -1,3 +1,4 @@
+import math
 import time
 
 import singer
@@ -209,6 +210,8 @@ def fix_record_anytype(rec, schema):
             val = v
             val = try_cast(v, int)
             val = try_cast(v, float)
+            if isinstance(v, str) and isinstance(val, float) and not math.isfinite(val):
+                val = v
             if v in ["true", "false"]:
                 val = v == "true"
 
