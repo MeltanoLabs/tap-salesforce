@@ -227,7 +227,11 @@ class Salesforce:
         select_fields_by_default=None,
         default_start_date=None,
         api_type=None,
+        api_version=None,
     ):
+        self.api_version = "60.0" if api_version is None else str(api_version).strip()
+        if not re.fullmatch(r"[0-9]+\.[0-9]+", self.api_version):
+            raise ValueError("api_version must have the form '60.0'")
         self.api_type = api_type.upper() if api_type else None
         self.session = requests.Session()
         if isinstance(quota_percent_per_run, str) and quota_percent_per_run.strip() == "":
@@ -243,7 +247,7 @@ class Salesforce:
         )
         self.rest_requests_attempted = 0
         self.jobs_completed = 0
-        self.data_url = "{}/services/data/v60.0/{}"
+        self.data_url = f"{{}}/services/data/v{self.api_version}/{{}}"
         self.pk_chunking = False
 
         self.auth = SalesforceAuth.from_credentials(credentials, is_sandbox=self.is_sandbox)

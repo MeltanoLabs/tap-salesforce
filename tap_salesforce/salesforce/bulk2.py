@@ -14,11 +14,10 @@ LOGGER = singer.get_logger()
 
 
 class Bulk2:
-    bulk_url = "{}/services/data/v60.0/jobs/query"
-
     def __init__(self, sf):
         csv.field_size_limit(sys.maxsize)
         self.sf = sf
+        self.bulk_url = sf.data_url.format("{}", "jobs/query")
 
     def query(self, catalog_entry, state):
         job_id = self._create_job(catalog_entry, state)
