@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -30,8 +31,12 @@ class TestRestErrorResponse(TestCase):
         response.status_code = 400
         response._content = b'[{"errorCode":"QUERY_TIMEOUT"}]'
         timeout = requests.HTTPError("query timed out", response=response)
-        with patch.object(rest, "_sync_records", side_effect=[timeout, [], []]) as sync:
+        now = datetime(2022, 1, 1, 2, tzinfo=timezone.utc)
+        with (
+            patch("tap_salesforce.salesforce.rest.singer_utils.now", return_value=now),
+            patch.object(rest, "_sync_records", side_effect=[timeout, [], []]) as sync,
+        ):
             list(rest._query_recur("SELECT Id FROM Account", {"stream": "Account"}, "2022-01-01T00:00:00Z"))
 
         self.assertEqual(sync.call_count, 3)
-        self.assertIsNotNone(rest.sf._build_query_string.call_args_list[0].args[2])
+        self.assertEqual(rest.sf._build_query_string.call_args_list[0].args[2], "2022-01-01T01:00:00.000000Z")

@@ -77,20 +77,16 @@ class Rest:
 
         if retryable:
             start_date = singer_utils.strptime_with_tz(start_date_str)
-            half_day_range = (end_date - start_date) // 2
-            end_date = end_date - half_day_range
-
-            if half_day_range.days == 0:
-                raise TapSalesforceExceptionError(
-                    "Attempting to query by 0 day range, this would cause infinite looping."
-                )
+            split_date = start_date + (end_date - start_date) // 2
+            if not start_date < split_date < end_date:
+                raise TapSalesforceExceptionError("Cannot split the Salesforce query date range any further.")
 
             query = self.sf._build_query_string(
                 catalog_entry,
                 singer_utils.strftime(start_date),
-                singer_utils.strftime(end_date),
+                singer_utils.strftime(split_date),
             )
-            for record in self._query_recur(query, catalog_entry, start_date_str, end_date, retries - 1):
+            for record in self._query_recur(query, catalog_entry, start_date_str, split_date, retries - 1):
                 yield record
 
     def _sync_records(self, url, headers, params):
