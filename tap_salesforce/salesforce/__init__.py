@@ -19,6 +19,7 @@ from tap_salesforce.salesforce.exceptions import (
 from tap_salesforce.salesforce.rest import Rest
 
 LOGGER = singer.get_logger()
+REQUEST_TIMEOUT_SECONDS = 30
 
 BULK_API_TYPE = "BULK"
 BULK2_API_TYPE = "BULK2"
@@ -314,10 +315,10 @@ class Salesforce:
     def _make_request(self, http_method, url, headers=None, body=None, stream=False, params=None):
         if http_method == "GET":
             LOGGER.info("Making %s request to %s with params: %s", http_method, url, params)
-            resp = self.session.get(url, headers=headers, stream=stream, params=params)
+            resp = self.session.get(url, headers=headers, stream=stream, params=params, timeout=REQUEST_TIMEOUT_SECONDS)
         elif http_method == "POST":
             LOGGER.info("Making %s request to %s with body %s", http_method, url, body)
-            resp = self.session.post(url, headers=headers, data=body)
+            resp = self.session.post(url, headers=headers, data=body, timeout=REQUEST_TIMEOUT_SECONDS)
         else:
             raise TapSalesforceExceptionError("Unsupported HTTP method")
 
