@@ -289,6 +289,9 @@ class Bulk:
             "result-list"
         ]
 
+        if batch_result_list is None:
+            return
+
         for result in batch_result_list["result"]:
             endpoint = f"job/{job_id}/batch/{batch_id}/result/{result}"
             url = self.bulk_url.format(self.sf.instance_url, endpoint)
@@ -304,7 +307,9 @@ class Bulk:
                 csv_file.seek(0)
                 csv_reader = csv.reader(csv_file, delimiter=",", quotechar='"')
 
-                column_name_list = next(csv_reader)
+                column_name_list = next(csv_reader, None)
+                if column_name_list is None:
+                    continue
 
                 for line in csv_reader:
                     rec = dict(zip(column_name_list, line))
