@@ -78,6 +78,7 @@ class SalesforceAuthOAuth(SalesforceAuth):
         return login_url
 
     def login(self):
+        resp = None
         try:
             LOGGER.info("Attempting login via OAuth2")
 
