@@ -82,7 +82,7 @@ class Bulk:
                 self.sf.quota_percent_total,
             )
             raise TapSalesforceQuotaExceededError(total_message)
-        elif self.sf.jobs_completed > max_requests_for_run:
+        elif self.sf.jobs_completed >= max_requests_for_run:
             partial_message = (
                 "This replication job has completed {} Bulk API jobs ({:3.2f}% of "
                 + "total quota). Terminating replication due to allotted "
