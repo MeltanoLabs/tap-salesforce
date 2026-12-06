@@ -294,8 +294,10 @@ class Bulk:
             url = self.bulk_url.format(self.sf.instance_url, endpoint)
             headers["Content-Type"] = "text/csv"
 
-            with tempfile.NamedTemporaryFile(mode="w+", encoding="utf8") as csv_file:
+            with tempfile.NamedTemporaryFile(mode="w+", encoding="utf8", newline="") as csv_file:
                 resp = self.sf._make_request("GET", url, headers=headers, stream=True)
+                if resp.encoding is None:
+                    resp.encoding = "utf-8"
                 for chunk in resp.iter_content(chunk_size=ITER_CHUNK_SIZE, decode_unicode=True):
                     if chunk:
                         # Replace any NULL bytes in the chunk so it can be safely given to the CSV reader
