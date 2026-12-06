@@ -323,8 +323,10 @@ class Salesforce:
 
         raise_for_status(resp)
 
-        if resp.headers.get("Sforce-Limit-Info") is not None:
+        has_limit_info = resp.headers.get("Sforce-Limit-Info") is not None
+        if self.api_type == REST_API_TYPE or has_limit_info:
             self.rest_requests_attempted += 1
+        if has_limit_info:
             self.check_rest_quota_usage(resp.headers)
 
         return resp
