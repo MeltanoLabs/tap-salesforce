@@ -215,6 +215,21 @@ def field_to_property_schema(field, mdata):  # noqa: C901
     return property_schema, mdata
 
 
+def get_selected_properties(catalog_entry, select_fields_by_default):
+    mdata = metadata.to_map(catalog_entry["metadata"])
+    properties = catalog_entry["schema"].get("properties", {})
+
+    return [
+        k
+        for k in properties
+        if singer.should_sync_field(
+            metadata.get(mdata, ("properties", k), "inclusion"),
+            metadata.get(mdata, ("properties", k), "selected"),
+            select_fields_by_default,
+        )
+    ]
+
+
 class Salesforce:
     # pylint: disable=too-many-instance-attributes,too-many-arguments
     def __init__(
@@ -369,21 +384,6 @@ class Salesforce:
         else:
             return resp.json()
 
-    # pylint: disable=no-self-use
-    def _get_selected_properties(self, catalog_entry):
-        mdata = metadata.to_map(catalog_entry["metadata"])
-        properties = catalog_entry["schema"].get("properties", {})
-
-        return [
-            k
-            for k in properties
-            if singer.should_sync_field(
-                metadata.get(mdata, ("properties", k), "inclusion"),
-                metadata.get(mdata, ("properties", k), "selected"),
-                self.select_fields_by_default,
-            )
-        ]
-
     def get_start_date(self, state, catalog_entry):
         catalog_metadata = metadata.to_map(catalog_entry["metadata"])
         replication_key = catalog_metadata.get((), {}).get("replication-key")
@@ -391,7 +391,7 @@ class Salesforce:
         return singer.get_bookmark(state, catalog_entry["tap_stream_id"], replication_key) or self.default_start_date
 
     def _build_query_string(self, catalog_entry, start_date, end_date=None, order_by_clause=True):
-        selected_properties = self._get_selected_properties(catalog_entry)
+        selected_properties = get_selected_properties(catalog_entry, self.select_fields_by_default)
 
         query = "SELECT {} FROM {}".format(",".join(selected_properties), catalog_entry["stream"])
 
