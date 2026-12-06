@@ -10,7 +10,7 @@ from tap_salesforce.salesforce.bulk import Bulk
 def test_bulk_results_decode_csv(declared_encoding, payload_encoding):
     response = Response()
     response.encoding = declared_encoding
-    response._content = "Id,Name\r\n001,Café\r\n".encode(payload_encoding)
+    response._content = 'Id,Name\r\n001,"Café\r\nsecond line"\r\n'.encode(payload_encoding)
     response._content_consumed = True
     sf = Mock(instance_url="https://example.invalid")
     sf.auth.bulk_headers = {}
@@ -21,4 +21,4 @@ def test_bulk_results_decode_csv(declared_encoding, payload_encoding):
 
     records = list(Bulk(sf).get_batch_results("job", "batch", {"stream": "Account"}))
 
-    assert records == [{"Id": "001", "Name": "Café"}]
+    assert records == [{"Id": "001", "Name": "Café\r\nsecond line"}]
