@@ -7,6 +7,8 @@ import time
 import singer
 from singer import metrics
 
+from tap_salesforce.salesforce.exceptions import TapSalesforceExceptionError
+
 BATCH_STATUS_POLLING_SLEEP = 20
 DEFAULT_CHUNK_SIZE = 50000
 
@@ -70,6 +72,7 @@ class Bulk2:
         url = self.bulk_url + "/{}/results"
         url = url.format(self.sf.instance_url, job_id)
         locator = ""
+        seen_locators = set()
 
         while locator != "null":
             params = {"maxRecords": DEFAULT_CHUNK_SIZE}
@@ -79,5 +82,10 @@ class Bulk2:
 
             resp = self.sf._make_request("GET", url, headers=self._get_bulk_headers(), params=params)
             locator = resp.headers.get("Sforce-Locator")
+            if not locator:
+                raise TapSalesforceExceptionError(f"Bulk API 2.0 query job {job_id} returned no Sforce-Locator.")
+            if locator in seen_locators:
+                raise TapSalesforceExceptionError(f"Bulk API 2.0 query job {job_id} repeated an Sforce-Locator.")
+            seen_locators.add(locator)
 
             yield resp.content
