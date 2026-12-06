@@ -9,7 +9,7 @@ class TestBulk2ResultCursor(TestCase):
     def test_rejects_missing_or_repeated_locator(self):
         for locators in ((None,), ("",), ("first", "second", "first")):
             with self.subTest(locators=locators):
-                sf = Mock(instance_url="https://example.salesforce.com")
+                sf = Mock(instance_url="https://example.salesforce.com", data_url="{}/services/data/v60.0/{}")
                 sf.auth.rest_headers = {}
                 sf._make_request.side_effect = [
                     Mock(headers={"Sforce-Locator": locator} if locator is not None else {}, content=b"csv")
@@ -21,7 +21,7 @@ class TestBulk2ResultCursor(TestCase):
                 self.assertEqual(sf._make_request.call_count, len(locators))
 
     def test_null_locator_finishes_after_yielding_last_page(self):
-        sf = Mock(instance_url="https://example.salesforce.com")
+        sf = Mock(instance_url="https://example.salesforce.com", data_url="{}/services/data/v60.0/{}")
         sf.auth.rest_headers = {}
         sf._make_request.side_effect = [
             Mock(headers={"Sforce-Locator": "first"}, content=b"page 1"),
