@@ -468,11 +468,12 @@ async def sync_catalog_entry(sf, catalog_entry, state):
     else:
         state_msg_threshold = CONFIG.get("state_message_threshold", 1000)
 
-        # Tables with a replication_key or an empty bookmark will emit an
-        # activate_version at the beginning of their sync
-        bookmark_is_empty = state.get("bookmarks", {}).get(catalog_entry["tap_stream_id"]) is None
+        # Activate a new version once for incremental streams, even when
+        # the replication bookmark already exists but has no version.
+        bookmark_is_empty = state.get("bookmarks", {}).get(stream_name) is None
+        version_is_missing = singer.get_bookmark(state, stream_name, "version") is None
 
-        if replication_key or bookmark_is_empty:
+        if bookmark_is_empty or (replication_key and version_is_missing):
             singer.write_message(activate_version_message)
             state = singer.write_bookmark(state, catalog_entry["tap_stream_id"], "version", stream_version)
         await loop.run_in_executor(None, sync_stream, sf, catalog_entry, state, state_msg_threshold)
